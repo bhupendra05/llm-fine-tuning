@@ -1,0 +1,52 @@
+# LoRA Fine-tuning Configuration
+# Adjust based on your GPU VRAM:
+#   8GB  → qlora: true, batch: 1, gradient_accumulation: 8
+#   16GB → qlora: true, batch: 2, gradient_accumulation: 4
+#   24GB → qlora: false, batch: 4, gradient_accumulation: 2
+#   80GB → qlora: false, batch: 8, gradient_accumulation: 1
+
+model:
+  name: "meta-llama/Meta-Llama-3-8B-Instruct"
+  # alternatives:
+  # - "mistralai/Mistral-7B-Instruct-v0.3"
+  # - "Qwen/Qwen2.5-7B-Instruct"
+  # - "google/gemma-2-9b-it"
+
+lora:
+  r: 16               # Rank: 8=less capacity, 64=more capacity
+  alpha: 32           # Scaling: usually 2x rank
+  dropout: 0.05
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+training:
+  epochs: 3
+  learning_rate: 2.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.05
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4   # effective batch = 16
+  max_seq_length: 2048
+  qlora: false          # true = 4-bit quantization (saves ~75% VRAM)
+  bf16: true            # false if your GPU doesn't support bfloat16
+  gradient_checkpointing: true
+
+data:
+  train: "data/train.jsonl"
+  eval:  "data/eval.jsonl"
+  format: "chatml"     # chatml | alpaca | sharegpt
+
+output:
+  adapter_dir: "output/lora-adapter"
+  merged_dir:  "output/merged-model"
+
+# VRAM estimates (for 7-8B parameter models):
+# Full fine-tune:        ~80GB  (not practical on consumer GPUs)
+# LoRA (bf16):           ~24GB
+# QLoRA (4-bit + LoRA):  ~8-10GB  ← RTX 3090 / 4090 compatible
